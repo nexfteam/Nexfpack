@@ -58,9 +58,9 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
         );
     }
 
-    function copyItem(src: string, dest: string): void {
+    function copyItem(src: string, dest: string, checkIgnore: boolean): void {
         const relPath = path.relative(srcDir, src);
-        if (shouldIgnore(relPath)) return;
+        if (checkIgnore && shouldIgnore(relPath)) return;
 
         const stat = fs.lstatSync(src);
 
@@ -69,7 +69,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
             for (const item of items) {
                 const srcItem = path.join(src, item);
                 const destItem = path.join(dest, item);
-                copyItem(srcItem, destItem);
+                copyItem(srcItem, destItem, checkIgnore);
             }
         } else if (stat.isFile()) {
             const content = fs.readFileSync(src);
@@ -86,11 +86,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
             fs.cpSync(src, dest);
         } else if (stat.isSymbolicLink()) {
             const realPath = fs.realpathSync(src);
-            const destParent = path.dirname(dest);
-            if (!fs.existsSync(destParent)) {
-                fs.mkdirSync(destParent, { recursive: true });
-            }
-            fs.cpSync(realPath, dest, { recursive: true, force: true });
+            copyItem(realPath, dest, false);
         }
     }
 
@@ -98,7 +94,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
     for (const item of items) {
         const srcItem = path.join(srcDir, item);
         const destItem = path.join(destDir, item);
-        copyItem(srcItem, destItem);
+        copyItem(srcItem, destItem, true);
     }
 }
 
