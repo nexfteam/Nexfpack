@@ -29,6 +29,7 @@ interface NexfpackOptions {
     enabledSign?: boolean,
     autoRun?: boolean,
     configFile?: string,
+    oneFile?: boolean,
 }
 
 interface NexfpackOptionsFilled {
@@ -45,9 +46,10 @@ interface NexfpackOptionsFilled {
     upxLevel: number,
     enabledSign: boolean,
     autoRun: boolean,
+    oneFile: boolean,
 }
 
-async function copyFiles(srcDir: string, destDir: string, ignore: string[] = []): Promise<void> {
+async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [], checkNodeSeaFuse: boolean): Promise<void> {
     if (!fs.existsSync(destDir)) {
         fs.mkdirSync(destDir, { recursive: true });
     }
@@ -58,7 +60,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
         );
     }
 
-    function copyItem(src: string, dest: string, checkIgnore: boolean): void {
+    function copyItem(src: string, dest: string, checkIgnore: boolean, checkNodeSeaFuse: boolean): void {
         const relPath = path.relative(srcDir, src);
         if (checkIgnore && shouldIgnore(relPath)) return;
 
@@ -69,7 +71,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
             for (const item of items) {
                 const srcItem = path.join(src, item);
                 const destItem = path.join(dest, item);
-                copyItem(srcItem, destItem, checkIgnore);
+                copyItem(srcItem, destItem, checkIgnore, checkNodeSeaFuse);
             }
         } else if (stat.isFile()) {
             const content = fs.readFileSync(src);
@@ -86,7 +88,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
             fs.cpSync(src, dest);
         } else if (stat.isSymbolicLink()) {
             const realPath = fs.realpathSync(src);
-            copyItem(realPath, dest, false);
+            copyItem(realPath, dest, false, checkNodeSeaFuse);
         }
     }
 
@@ -94,7 +96,7 @@ async function copyFiles(srcDir: string, destDir: string, ignore: string[] = [])
     for (const item of items) {
         const srcItem = path.join(srcDir, item);
         const destItem = path.join(destDir, item);
-        copyItem(srcItem, destItem, true);
+        copyItem(srcItem, destItem, true, checkNodeSeaFuse);
     }
 }
 
@@ -139,6 +141,7 @@ async function fillOptions(options: NexfpackOptions): Promise<NexfpackOptionsFil
         upxLevel: options.upxLevel ?? 0,
         enabledSign: options.enabledSign ?? false,
         autoRun: options.autoRun ?? false,
+        oneFile: options.oneFile ?? true,
     }
 }
 
@@ -189,52 +192,73 @@ async function nexfpack(options: NexfpackOptions): Promise<void> {
             fs.mkdirSync(path.join(filledConfig.tempdir, 'source-copy'), { recursive: true });
         }
 
-        await copyFiles(filledConfig.root, path.join(filledConfig.tempdir, 'source-copy'), filledConfig.ignore);
-
-        if (filledConfig.log) {
-            console.log('📜 Packing source...');
+        if (filledConfig.oneFile) {
+            await copyFiles(filledConfig.root, path.join(filledConfig.tempdir, 'source-copy'), filledConfig.ignore, true);
+        } else {
+            await copyFiles(filledConfig.root, filledConfig.output, filledConfig.ignore, false);
         }
 
-        const tarStream = packTar(path.join(filledConfig.tempdir, 'source-copy'));
-        const writeStream = fs.createWriteStream(path.join(filledConfig.tempdir, 'source.tar'));
-        await pipeline(tarStream, writeStream);
+        if (filledConfig.oneFile) {
+            if (filledConfig.log) {
+                console.log('📜 Packing source...');
+            }
+
+            const tarStream = packTar(path.join(filledConfig.tempdir, 'source-copy'));
+            const writeStream = fs.createWriteStream(path.join(filledConfig.tempdir, 'source.tar'));
+            await pipeline(tarStream, writeStream);
+        }
 
         if (filledConfig.log) {
             console.log('📦 Packing executable...');
         }
-        fs.writeFileSync(path.join(filledConfig.tempdir, 'package.json'), JSON.stringify({
-            name: filledConfig.name,
-            version: '1.0.0',
-            type: 'commonjs',
-            main: 'launcher.cjs',
-            dependencies: {
-                "modern-tar": "^0.7.6"
-            }
-        }, null, 2));
-        const installSpawnResult = child_process.spawnSync('npm install --omit=dev', { stdio: 'inherit', cwd: filledConfig.tempdir, shell: true });
-        if (installSpawnResult.status !== 0) {
-            if (filledConfig.log) {
-                console.error('❌ Failed to install dependencies');
-            }
-            throw new Error('Failed to install dependencies');
+        if (filledConfig.oneFile) {
+            fs.writeFileSync(path.join(filledConfig.tempdir, 'package.json'), JSON.stringify({
+                name: filledConfig.name,
+                version: '1.0.0',
+                type: 'commonjs',
+                main: 'launcher.cjs',
+                dependencies: {
+                    "modern-tar": "^0.7.6"
+                }
+            }, null, 2));
+        } else {
+            fs.writeFileSync(path.join(filledConfig.tempdir, 'package.json'), JSON.stringify({
+                name: filledConfig.name,
+                version: '1.0.0',
+                type: 'commonjs',
+                main: 'launcher.cjs'
+            }, null, 2));
         }
+        let allNodeModulesFiles: string[] = [];
+        if (filledConfig.oneFile) {
+            const installSpawnResult = child_process.spawnSync('npm install --omit=dev', { stdio: 'inherit', cwd: filledConfig.tempdir, shell: true });
+            if (installSpawnResult.status !== 0) {
+                if (filledConfig.log) {
+                    console.error('❌ Failed to install dependencies');
+                }
+                throw new Error('Failed to install dependencies');
+            }
 
-        const allNodeModulesFiles = listAllFiles(path.join(filledConfig.tempdir, 'node_modules'));
+            allNodeModulesFiles = listAllFiles(path.join(filledConfig.tempdir, 'node_modules'));
+        }
         const seaConfigContent: any =
         {
             "main": "./launcher.cjs",
             "output": "./sea-prep.blob",
             "disableExperimentalSEAWarning": true,
-            "assets": {
-                "source.tar": "./source.tar",
-            }
+            "assets": {}
         };
-        for (const file of allNodeModulesFiles) {
-            const relativePath = path.relative(path.join(filledConfig.tempdir, 'node_modules'), file);
-            seaConfigContent.assets[`node_modules/${relativePath}`] = file;
+        if (filledConfig.oneFile) {
+            seaConfigContent.assets['source.tar'] = './source.tar';
+            for (const file of allNodeModulesFiles) {
+                const relativePath = path.relative(path.join(filledConfig.tempdir, 'node_modules'), file);
+                seaConfigContent.assets[`node_modules/${relativePath}`] = file;
+            }
         }
         fs.writeFileSync(path.join(filledConfig.tempdir, 'sea-config.json'), JSON.stringify(seaConfigContent));
-        const launcherContent = `
+        let launcherContent = '';
+        if (filledConfig.oneFile) {
+            launcherContent = `
 (async () => {
   const fs = require('fs');
   const path = require('path');
@@ -290,6 +314,27 @@ async function nexfpack(options: NexfpackOptions): Promise<void> {
   fs.rmSync(tempDir, { recursive: true, force: true });
 })();
 `;
+        } else {
+            launcherContent = `
+(async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const os = require('os');
+  const { pathToFileURL } = require('url');
+
+  try {
+    const entry = path.resolve(__dirname, ${JSON.stringify(filledConfig.entry)});
+    try {
+      require(entry);
+    } catch {
+      await import(pathToFileURL(entry));
+    }
+  } catch (err) {
+    console.error(err);
+  }
+})();
+`;
+        }
         fs.writeFileSync(path.join(filledConfig.tempdir, 'launcher.cjs'), launcherContent);
         const blobSpawnResult = child_process.spawnSync('node --experimental-sea-config sea-config.json', { stdio: 'inherit', cwd: filledConfig.tempdir, shell: true });
         if (blobSpawnResult.status !== 0) {

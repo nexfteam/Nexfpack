@@ -101,6 +101,7 @@ nexfpack(config);
 | metadata | Record&lt;string, Record&lt;string, string&gt;&gt; | **仅 Windows** 可执行文件元数据。详见 “元数据” 章节 | `undefined` |
 | enabledSign | boolean | 是否启用签名（暂不支持） | `false` |
 | autoRun | boolean | 是否自动运行打包后的可执行文件 | `false` |
+| oneFile | boolean | 是否将所有文件打包到单个可执行文件中 | `true` |
 
 ## 元数据
 
@@ -139,18 +140,18 @@ nexfpack(config);
         "1033": {
             "FileVersion": "1.0.0.0",
             "ProductVersion": "1.0.0.0",
-            "CompanyName": "Your Company",
+            "CompanyName": "My Company",
             "FileDescription": "My Application",
             "ProductName": "My Application",
-            "LegalCopyright": "Copyright (c) 2026 Your Company"
+            "LegalCopyright": "Copyright (c) 2026 My Company"
         },
         "2052": {
             "FileVersion": "1.0.0.0",
             "ProductVersion": "1.0.0.0",
-            "CompanyName": "你的公司",
+            "CompanyName": "我的公司",
             "FileDescription": "我的应用",
             "ProductName": "我的应用",
-            "LegalCopyright": "版权所有 (c) 2026 你的公司"
+            "LegalCopyright": "版权所有 (c) 2026 我的公司"
         }
     }
 }

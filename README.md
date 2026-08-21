@@ -101,6 +101,7 @@ nexfpack(config);
 | metadata | Record&lt;string, Record&lt;string, string&gt;&gt; | **Windows-only** executable metadata. See "Metadata" section for details | `undefined` |
 | enabledSign | boolean | Whether to enable signing (not yet supported) | `false` |
 | autoRun | boolean | Whether to automatically run the packaged executable after build | `false` |
+| oneFile | boolean | Whether to package all files into a single executable file | `true` |
 
 ## Metadata
 
@@ -139,18 +140,18 @@ The `metadata` option is a nested object where:
         "1033": {
             "FileVersion": "1.0.0.0",
             "ProductVersion": "1.0.0.0",
-            "CompanyName": "Your Company",
+            "CompanyName": "My Company",
             "FileDescription": "My Application",
             "ProductName": "My Application",
-            "LegalCopyright": "Copyright (c) 2026 Your Company"
+            "LegalCopyright": "Copyright (c) 2026 My Company"
         },
         "2057": {
             "FileVersion": "1.0.0.0",
             "ProductVersion": "1.0.0.0",
-            "CompanyName": "Your Company",
+            "CompanyName": "My Company",
             "FileDescription": "My Application",
             "ProductName": "My Application",
-            "LegalCopyright": "Copyright (c) 2026 Your Company"
+            "LegalCopyright": "Copyright (c) 2026 My Company"
         }
     }
 }

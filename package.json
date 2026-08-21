@@ -1,7 +1,7 @@
 {
   "name": "nexfpack",
-  "version": "0.4.3",
-  "description": "A tool for building single executable files from Node.js scripts or modules.",
+  "version": "0.5.0",
+  "description": "A tool for building executable files from Node.js scripts or modules.",
   "license": "MIT",
   "repository": "https://github.com/nexfteam/Nexfpack",
   "bugs": {
