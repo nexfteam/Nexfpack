@@ -302,7 +302,7 @@ async function nexfpack(options: NexfpackOptions): Promise<void> {
     const { pipeline } = require('stream/promises');
     await pipeline(tarReadStream, extractStream);
 
-    const entry = path.resolve(tempDir, ${JSON.stringify(filledConfig.entry)});
+    const entry = path.resolve(tempDir, ${JSON.stringify(path.relative(filledConfig.root, filledConfig.entry))});
     try {
       require(entry);
     } catch {
@@ -323,7 +323,7 @@ async function nexfpack(options: NexfpackOptions): Promise<void> {
   const { pathToFileURL } = require('url');
 
   try {
-    const entry = path.resolve(__dirname, ${JSON.stringify(filledConfig.entry)});
+    const entry = path.resolve(__dirname, ${JSON.stringify(path.relative(filledConfig.root, filledConfig.entry))});
     try {
       require(entry);
     } catch {
