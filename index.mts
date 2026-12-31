@@ -19,6 +19,7 @@ interface NexfpackOptions {
     relativeRoot?: boolean,
     noConsole?: boolean,
     log?: boolean,
+    icon?: string,
     entry?: string,
     output?: string,
     tempdir?: string,
@@ -38,6 +39,7 @@ interface NexfpackOptionsFilled {
     root: string,
     noConsole: boolean,
     log: boolean,
+    icon?: string,
     entry: string,
     output: string,
     tempdir: string,
@@ -133,6 +135,7 @@ async function fillOptions(options: NexfpackOptions): Promise<NexfpackOptionsFil
         root: cwd,
         noConsole: options.noConsole ?? false,
         log: options.log ?? true,
+        icon: options.icon ? path.resolve(cwd, options.icon) : undefined,
         entry: path.resolve(cwd, options.entry ?? 'index.js'),
         output: path.resolve(cwd, options.output ?? 'dist'),
         tempdir: path.resolve(cwd, options.tempdir ?? '.nexfpack-temp'),
@@ -364,26 +367,50 @@ async function nexfpack(options: NexfpackOptions): Promise<void> {
                 dst: exePath,
             });
         }
-        if (filledConfig.metadata && platform === 'win32') {
+        if ((filledConfig.metadata || filledConfig.icon) && platform === 'win32') {
             if (filledConfig.log) {
-                console.log('✏️  Writing metadata...');
+                console.log('✏️  Writing metadata and icon...');
             }
             const exeContent = fs.readFileSync(exePath);
             const rseExe = resedit.NtExecutable.from(exeContent, { ignoreCert: true });
             const rseRes = resedit.NtExecutableResource.from(rseExe);
-            const rseVI = resedit.Resource.VersionInfo.createEmpty();
-            for (const lang in filledConfig.metadata) {
-                const langMetadata = filledConfig.metadata[Number(lang)];
-                for (const key in langMetadata) {
-                    if (key === "FileVersion") {
-                        rseVI.setFileVersion(langMetadata[key], Number(lang));
-                    } else if (key === "ProductVersion") {
-                        rseVI.setProductVersion(langMetadata[key], Number(lang));
+            if (filledConfig.metadata) {
+                const rseVI = resedit.Resource.VersionInfo.createEmpty();
+                for (const lang in filledConfig.metadata) {
+                    const langMetadata = filledConfig.metadata[Number(lang)];
+                    for (const key in langMetadata) {
+                        if (key === "FileVersion") {
+                            rseVI.setFileVersion(langMetadata[key], Number(lang));
+                        } else if (key === "ProductVersion") {
+                            rseVI.setProductVersion(langMetadata[key], Number(lang));
+                        }
+                        rseVI.setStringValue({ lang: Number(lang), codepage: 1200 }, key, langMetadata[key]);
                     }
-                    rseVI.setStringValue({ lang: Number(lang), codepage: 1200 }, key, langMetadata[key]);
+                }
+                rseVI.outputToResourceEntries(rseRes.entries);
+            }
+            if (filledConfig.icon) {
+                const iconData = fs.readFileSync(filledConfig.icon);
+                const rseIconGroup = resedit.Data.IconFile.from(iconData);
+                const rseIcons = rseIconGroup.icons.map(i => i.data);
+                const rseIconEntries = resedit.Resource.IconGroupEntry.fromEntries(rseRes.entries);
+                for (const g of rseIconEntries) {
+                    resedit.Resource.IconGroupEntry.replaceIconsForResource(
+                        rseRes.entries,
+                        g.id,
+                        g.lang,
+                        rseIcons
+                    );
+                }
+                if (rseIconEntries.length === 0) {
+                    resedit.Resource.IconGroupEntry.replaceIconsForResource(
+                        rseRes.entries,
+                        1,
+                        1033,
+                        rseIcons
+                    );
                 }
             }
-            rseVI.outputToResourceEntries(rseRes.entries);
             rseRes.outputResource(rseExe);
             const newExeContent = rseExe.generate();
             fs.writeFileSync(exePath, Buffer.from(newExeContent));

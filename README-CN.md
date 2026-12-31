@@ -91,6 +91,7 @@ nexfpack(config);
 | relativeRoot | boolean | `root` 是否为相对路径 | `false` |
 | noConsole | boolean | Windows 可执行文件是否隐藏控制台窗口 | `false` |
 | log | boolean | 是否打印日志 | `true` |
+| icon | string | Windows 可执行文件的图标文件路径，若未指定则使用 Node.js 默认图标 | `undefined` |
 | entry | string | 入口文件路径 | `index.js` |
 | output | string | 输出目录 | `dist` |
 | tempdir | string | 打包过程中的临时目录 | `.nexfpack-temp` |

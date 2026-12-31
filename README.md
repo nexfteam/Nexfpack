@@ -91,6 +91,7 @@ nexfpack(config);
 | relativeRoot | boolean | Whether `root` is a relative path | `false` |
 | noConsole | boolean | Whether Windows executables should hide the console window | `false` |
 | log | boolean | Whether to print logs | `true` |
+| icon | string | Windows executables icon file path, if not specified, use Node.js default icon | `undefined` |
 | entry | string | Entry file path | `index.js` |
 | output | string | Output directory | `dist` |
 | tempdir | string | Temporary directory for the build process | `.nexfpack-temp` |
